@@ -7,6 +7,9 @@ namespace QuickBooksAutomation
         private readonly CaptureOutline nameOutline = new("Get Name", Color.FromArgb(34, 177, 76), new Rectangle(100, 110, 150, 30));
         private readonly CaptureOutline numberOutline = new("Get Amount", Color.Blue, new Rectangle(270, 110, 150, 30));
 
+        private readonly CaptureOutline fillColorOutline = new("Fill Color", Color.FromArgb(13, 112, 155), new Rectangle(480, 550, 148, 30));
+        private readonly CaptureOutline downArrowOutline = new("Down Arrow", Color.FromArgb(131, 76, 50), new Rectangle(480, 620, 148, 30));
+
         // Retain the pair until the next scan. Keep leading zeros and formatting.
         private string? targetName;
         private string? targetNumber;
@@ -17,6 +20,7 @@ namespace QuickBooksAutomation
             paycheck = new PaycheckSetup(findToDetailsDelay, detailsToUnlockDelay,
                 unlockToPerDiemDelay, perDiemToOkDelay, okToSaveDelay);
 
+            excelSteps = [nameOutline, fillColorOutline, numberOutline, fillColorOutline, downArrowOutline];
             AddOwnedForm(paycheckOutline);
             paycheckClickMode.SelectedIndex = 0;
             usePaycheck.CheckedChanged += (_, _) => UpdatePaycheckOption();
@@ -29,6 +33,8 @@ namespace QuickBooksAutomation
                 nameOutline.Show(this);
                 numberOutline.Show(this);
                 searchOutline.Show(this);
+                fillColorOutline.Show(this);
+                downArrowOutline.Show(this);
                 paycheckOutline.Visible = usePaycheck.Checked;
                 foreach (var box in paycheck.Boxes)
                     box.Show(this);
@@ -40,12 +46,13 @@ namespace QuickBooksAutomation
             Point center = CenterOf(outline);
             return Bounds.Contains(center)
                 ? Task.FromResult<string?>(null)
-                : NameSource.CopyTextAsync(center, token);
+                : NameSource.CopyTextAsync(center, excelTiming, token);
         }
 
         private void SetScanning(bool scanning)
         {
             saveSettingsButton.Enabled = !scanning;
+            openSettingsButton.Enabled = !scanning;
             loadSettingsButton.Enabled = !scanning;
             resetDefaultsButton.Enabled = !scanning;
             foreach (var delay in Controls.OfType<NumericUpDown>())
@@ -78,11 +85,17 @@ namespace QuickBooksAutomation
         {
             if (activeScan != null || searchOutline.Capture ||
                 nameOutline.Capture || numberOutline.Capture || paycheckOutline.Capture ||
+                fillColorOutline.Capture || downArrowOutline.Capture ||
                 paycheck.Boxes.Any(box => box.Capture))
+                return;
+
+            // Read the input options from disk. Keep unsaved positions and delay controls intact.
+            if (!ReadInputOptions())
                 return;
 
             using var scan = new CancellationTokenSource();
             activeScan = scan;
+            saveCloseClicked = false;
             CancellationToken token = scan.Token;
             SetScanning(true);
             try
@@ -147,13 +160,15 @@ namespace QuickBooksAutomation
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 if (!IsDisposed)
-                    ShowStatus("Stopped. Review any changes already made.", Color.SaddleBrown);
+                    ShowStatus(saveCloseClicked ? "Save & Close clicked. Excel steps interrupted."
+                        : "Stopped. Review any changes already made.", Color.SaddleBrown);
             }
             catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException
                 or InvalidOperationException or Tesseract.TesseractException)
             {
                 if (!IsDisposed)
-                    ShowStatus("Scan stopped. Check the active window, clipboard and OCR.", Color.Firebrick);
+                    ShowStatus(saveCloseClicked ? "Save & Close clicked. Check Excel before retrying."
+                        : "Scan stopped. Check the active window, clipboard and OCR.", Color.Firebrick);
             }
             finally
             {

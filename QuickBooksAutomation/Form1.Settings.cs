@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace QuickBooksAutomation
@@ -5,6 +6,8 @@ namespace QuickBooksAutomation
     public partial class Form1
     {
         private AppSettings defaultSettings = null!;
+        private ExcelTiming excelTiming = new();
+        private PaycheckChecks paycheckChecks = new();
 
         private AppSettings CurrentSettings() => new(
             SavedBounds.From(WindowState == FormWindowState.Normal ? Bounds : RestoreBounds),
@@ -14,7 +17,9 @@ namespace QuickBooksAutomation
             (int)greenToBlueDelay.Value, (int)blueToRedDelay.Value,
             WindowState == FormWindowState.Maximized, paycheck.Snapshot(),
             new PaycheckOption(SavedBounds.From(paycheckOutline.Bounds), (int)findToPaycheckDelay.Value,
-                usePaycheck.Checked, paycheckClickMode.SelectedIndex == 1));
+                usePaycheck.Checked, paycheckClickMode.SelectedIndex == 1),
+            SavedBounds.From(fillColorOutline.Bounds), SavedBounds.From(downArrowOutline.Bounds),
+            excelTiming, paycheckChecks);
 
         private void InitializeSettings()
         {
@@ -38,6 +43,10 @@ namespace QuickBooksAutomation
             nameOutline.Bounds = settings.Green.OnScreen(defaultSettings.Green);
             numberOutline.Bounds = settings.Blue.OnScreen(defaultSettings.Blue);
             searchOutline.Bounds = settings.Red.OnScreen(defaultSettings.Red);
+            SavedBounds fill = settings.FillColor ?? defaultSettings.FillColor!.Value;
+            SavedBounds down = settings.DownArrow ?? defaultSettings.DownArrow!.Value;
+            fillColorOutline.Bounds = fill.OnScreen(defaultSettings.FillColor!.Value);
+            downArrowOutline.Bounds = down.OnScreen(defaultSettings.DownArrow!.Value);
             greenToBlueDelay.Value = settings.GreenToBlueMs;
             blueToRedDelay.Value = settings.BlueToRedMs;
             if (settings.Maximized)
@@ -55,11 +64,79 @@ namespace QuickBooksAutomation
             paycheckClickMode.SelectedIndex = option.DoubleClick ? 1 : 0;
             usePaycheck.Checked = option.Enabled;
             bool optionMoved = option.Enabled && option.Bounds != SavedBounds.From(paycheckOutline.Bounds);
-            return inputsMoved || stepsMoved || optionMoved;
+            return inputsMoved || stepsMoved || optionMoved ||
+                settings.FillColor != SavedBounds.From(fillColorOutline.Bounds) ||
+                settings.DownArrow != SavedBounds.From(downArrowOutline.Bounds);
+        }
+
+        // JSON-only preferences are read on every run and before saving the layout.
+        private bool ReadInputOptions()
+        {
+            try
+            {
+                AppSettings? saved = AppSettings.Load();
+                excelTiming = saved?.ExcelTiming ?? new();
+                paycheckChecks = saved?.PaycheckChecks ?? new();
+                return true;
+            }
+            catch (JsonException)
+            {
+                scanStatus.Text = "Invalid settings.json. Use Open Settings to correct it.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                scanStatus.Text = "Could not read settings.json. Check file access.";
+            }
+            return false;
+        }
+
+        private void OpenSettings_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                // Upgrade old files without overwriting saved positions with unsaved UI changes.
+                var saved = AppSettings.Load();
+                if (saved == null)
+                    CurrentSettings().Save();
+                else if (saved.ExcelTiming == null || saved.PaycheckChecks == null ||
+                    saved.FillColor == null || saved.DownArrow == null)
+                    (saved with
+                    {
+                        ExcelTiming = saved.ExcelTiming ?? new(),
+                        PaycheckChecks = saved.PaycheckChecks ?? new(),
+                        FillColor = saved.FillColor ?? SavedBounds.From(fillColorOutline.Bounds),
+                        DownArrow = saved.DownArrow ?? SavedBounds.From(downArrowOutline.Bounds)
+                    }).Save();
+            }
+            catch (JsonException)
+            {
+                // Leave the original file intact and open it for correction.
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                scanStatus.Text = "Could not prepare settings.json. Check file access.";
+                return;
+            }
+
+            try
+            {
+                using var editor = Process.Start(new ProcessStartInfo("notepad.exe")
+                {
+                    ArgumentList = { AppSettings.SettingsPath }
+                });
+                scanStatus.Text = "Save in Notepad. Input options apply on the next run.";
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                scanStatus.Text = "Could not open Notepad. Edit settings.json manually.";
+            }
         }
 
         private void SaveSettings_Click(object sender, EventArgs e)
         {
+            if (!ReadInputOptions())
+                return;
+
             try
             {
                 CurrentSettings().Save();
@@ -87,8 +164,8 @@ namespace QuickBooksAutomation
 
                 bool moved = ApplySettings(settings);
                 scanStatus.Text = moved || settings.Paycheck == null
-                    ? "Position all visible boxes before running. Save & Close is automatic."
-                    : "Settings loaded. The sequence ends with Save & Close.";
+                    ? "Position all boxes before running. Save & Close is automatic."
+                    : "Settings loaded. Check Fill Color and Down Arrow before running.";
             }
             catch (JsonException)
             {

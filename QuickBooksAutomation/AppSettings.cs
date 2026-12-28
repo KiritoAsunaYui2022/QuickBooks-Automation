@@ -4,13 +4,31 @@ namespace QuickBooksAutomation
 {
     internal sealed record PaycheckOption(SavedBounds Bounds, int DelayMs, bool Enabled, bool DoubleClick);
 
+    internal sealed record ExcelTiming(
+        int MoveToClickMs = 150,
+        int ClickToCopyMs = 300,
+        int AfterSaveAndCloseMs = 1000,
+        int BetweenClicksMs = 250)
+    {
+        public bool IsValid() => MoveToClickMs >= 0 && ClickToCopyMs >= 0 &&
+            AfterSaveAndCloseMs >= 0 && BetweenClicksMs >= 0;
+    }
+
+    internal sealed record PaycheckChecks(
+        bool RequireSameProcess = false,
+        bool RequireActiveWindow = false,
+        bool CheckFormOverlap = true,
+        bool CheckClickAccepted = true);
+
     // Save the layout, timing and click options, never the contents of a scan.
     internal sealed record AppSettings(
         SavedBounds MainWindow, SavedBounds Green, SavedBounds Blue, SavedBounds Red,
         int GreenToBlueMs, int BlueToRedMs, bool Maximized,
-        PaycheckSettings? Paycheck = null, PaycheckOption? OpenPaycheck = null)
+        PaycheckSettings? Paycheck = null, PaycheckOption? OpenPaycheck = null,
+        SavedBounds? FillColor = null, SavedBounds? DownArrow = null,
+        ExcelTiming? ExcelTiming = null, PaycheckChecks? PaycheckChecks = null)
     {
-        private static readonly string SettingsPath = GetSettingsPath();
+        public static readonly string SettingsPath = GetSettingsPath();
 
         private static string GetSettingsPath()
         {
@@ -63,6 +81,9 @@ namespace QuickBooksAutomation
             if (settings == null || !settings.MainWindow.IsValid() || !settings.Green.IsValid()
                 || !settings.Blue.IsValid() || !settings.Red.IsValid()
                 || settings.GreenToBlueMs < 0 || settings.BlueToRedMs < 0
+                || settings.FillColor is { } fill && !fill.IsValid()
+                || settings.DownArrow is { } down && !down.IsValid()
+                || settings.ExcelTiming is { } timing && !timing.IsValid()
                 || (settings.Paycheck != null && !settings.Paycheck.IsValid())
                 || (settings.OpenPaycheck is { } option && (!option.Bounds.IsValid() || option.DelayMs < 0)))
                 throw new JsonException("Invalid window bounds or delays.");

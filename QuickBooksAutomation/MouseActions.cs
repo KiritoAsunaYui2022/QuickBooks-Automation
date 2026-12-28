@@ -8,19 +8,33 @@ namespace QuickBooksAutomation
         private const uint LeftDown = 0x0002;
         private const uint LeftUp = 0x0004;
 
-        public static bool TryClick(Point target) => SendClicks(target, doubleClick: false);
+        public static bool TryMoveTo(Point target)
+        {
+            Cursor.Position = target;
+            return Cursor.Position == target;
+        }
 
-        public static bool TryDoubleClick(Point target) => SendClicks(target, doubleClick: true);
+        public static bool TryClick(Point target) => TryMoveTo(target) && SendClicks(doubleClick: false);
 
-        private static bool SendClicks(Point target, bool doubleClick)
+        public static bool TryDoubleClick(Point target) => TryMoveTo(target) && SendClicks(doubleClick: true);
+
+        public static async Task<bool> TryExcelClickAsync(Point target, int moveToClickMs, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!TryMoveTo(target))
+                return false;
+
+            await Task.Delay(moveToClickMs, token);
+            token.ThrowIfCancellationRequested();
+            // A hand movement during the delay must not redirect the click.
+            return Cursor.Position == target && SendClicks(doubleClick: false);
+        }
+
+        public static bool SendClicks(bool doubleClick)
         {
             Input down = new() { Type = InputMouse, Mouse = new() { Flags = LeftDown } };
             Input up = new() { Type = InputMouse, Mouse = new() { Flags = LeftUp } };
             Input[] clicks = doubleClick ? [down, up, down, up] : [down, up];
-
-            Cursor.Position = target;
-            if (Cursor.Position != target)
-                return false;
 
             // Submit the entire sequence in one call.
             return SendInput((uint)clicks.Length, clicks, Marshal.SizeOf<Input>()) == clicks.Length;

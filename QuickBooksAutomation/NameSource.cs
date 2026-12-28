@@ -6,26 +6,16 @@ namespace QuickBooksAutomation
     {
         private const uint RootWindow = 2; // GA_ROOT
 
-        public static async Task<string?> CopyTextAsync(Point center, CancellationToken token)
+        public static async Task<string?> CopyTextAsync(Point center, ExcelTiming timing, CancellationToken token)
         {
             nint source = GetAncestor(WindowFromPoint(center), RootWindow);
-            if (source == 0 || !MouseActions.TryDoubleClick(center))
+            if (source == 0 || !await MouseActions.TryExcelClickAsync(center, timing.MoveToClickMs, token))
                 return null;
 
-            // Give the clicked app time to focus and select the text.
-            await Task.Delay(200, token);
-            return await CopySelectionAsync(source, token);
-        }
-
-        internal static async Task<string?> CopySelectionAsync(nint source, CancellationToken token)
-        {
+            // Let Excel select the cell, then copy its value without entering edit mode.
+            await Task.Delay(timing.ClickToCopyMs, token);
             token.ThrowIfCancellationRequested();
-            if (GetForegroundWindow() != source)
-                return null;
-
-            SendKeys.SendWait("^a");
-            token.ThrowIfCancellationRequested();
-            if (GetForegroundWindow() != source)
+            if (GetForegroundWindow() != source || GetAncestor(WindowFromPoint(center), RootWindow) != source)
                 return null;
 
             uint previous = GetClipboardSequenceNumber();
@@ -45,15 +35,20 @@ namespace QuickBooksAutomation
 
                 try
                 {
-                    string text = Clipboard.GetText().Trim();
+                    // Excel may append one row terminator. Keep tabs until multi-cell checks finish.
+                    string text = Clipboard.GetText();
                     if (text.Length == 0)
                         continue;
 
-                    // Reject selections spanning multiple rows or cells.
-                    if (text.IndexOfAny(['\r', '\n', '\t']) >= 0)
+                    if (text.EndsWith("\r\n", StringComparison.Ordinal))
+                        text = text[..^2];
+                    else if (text.EndsWith('\n') || text.EndsWith('\r'))
+                        text = text[..^1];
+
+                    if (string.IsNullOrWhiteSpace(text) || text.IndexOfAny(['\r', '\n', '\t']) >= 0)
                         return null;
 
-                    return text;
+                    return text.Trim();
                 }
                 catch (ExternalException)
                 {

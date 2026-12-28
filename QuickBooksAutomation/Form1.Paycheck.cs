@@ -7,7 +7,9 @@ namespace QuickBooksAutomation
         private readonly CaptureOutline paycheckOutline = new("Paycheck",
             Color.FromArgb(159, 103, 0), new Rectangle(480, 130, 148, 30));
 
-        private int StepCount => usePaycheck.Checked ? 9 : 8;
+        private bool saveCloseClicked;
+        private int StepCount => (usePaycheck.Checked ? 4 : 3) + paycheck.Boxes.Length + excelSteps.Length;
+        private readonly CaptureOutline[] excelSteps;
 
         private void UpdatePaycheckOption()
         {
@@ -28,6 +30,7 @@ namespace QuickBooksAutomation
         private void SetFramesVisible(bool visible)
         {
             nameOutline.Visible = numberOutline.Visible = searchOutline.Visible = visible;
+            fillColorOutline.Visible = downArrowOutline.Visible = visible;
             paycheckOutline.Visible = visible && usePaycheck.Checked;
             foreach (var box in paycheck.Boxes)
                 box.Visible = visible;
@@ -42,10 +45,11 @@ namespace QuickBooksAutomation
                 token.ThrowIfCancellationRequested();
 
                 Point target = CenterOf(paycheckOutline);
-                if (Bounds.Contains(target) ||
-                    !PaycheckInput.Click(target, process, doubleClick: paycheckClickMode.SelectedIndex == 1))
+                string? problem = PaycheckInput.Click(target, process, Bounds, paycheckChecks,
+                    doubleClick: paycheckClickMode.SelectedIndex == 1);
+                if (problem != null)
                 {
-                    ShowStatus("Stopped at Paycheck. Check the active window and box.", Color.Firebrick);
+                    ShowStatus($"Stopped at Paycheck. {problem}", Color.Firebrick);
                     return;
                 }
             }
@@ -59,20 +63,43 @@ namespace QuickBooksAutomation
                 token.ThrowIfCancellationRequested();
 
                 Point point = CenterOf(box);
-                if (Bounds.Contains(point) || !PaycheckInput.Click(point, process))
-                {
-                    ShowStatus($"Stopped at {box.Text}. Check the active window and box.", Color.Firebrick);
-                    return;
-                }
+                string? problem = PaycheckInput.Click(point, process, Bounds, paycheckChecks);
+                token.ThrowIfCancellationRequested();
+                if (problem == null && i == 2)
+                    problem = PaycheckInput.PasteAmount(point, process, Bounds, paycheckChecks, amount, token);
 
-                if (i == 2 && !PaycheckInput.TryPasteAmount(point, process, amount, token))
+                if (problem != null)
                 {
-                    ShowStatus("Window lost focus. Stopped before pasting Per Diem.", Color.Firebrick);
+                    ShowStatus($"Stopped at {box.Text}. {problem}", Color.Firebrick);
                     return;
                 }
             }
 
-            ShowStatus("Save & Close clicked", Color.FromArgb(21, 112, 67));
+            saveCloseClicked = true;
+            await FinishExcelAsync(firstStep + paycheck.Boxes.Length, token);
+        }
+
+        private async Task FinishExcelAsync(int firstStep, CancellationToken token)
+        {
+            // Reuse the two original cell targets. These steps only click, never copy or paste.
+            for (int i = 0; i < excelSteps.Length; i++)
+            {
+                var box = excelSteps[i];
+                scanStatus.Text = $"Step {firstStep + i} of {StepCount}   ·   {box.Text}";
+                int delay = i == 0 ? excelTiming.AfterSaveAndCloseMs : excelTiming.BetweenClicksMs;
+                await Task.Delay(delay, token);
+                token.ThrowIfCancellationRequested();
+
+                Point target = CenterOf(box);
+                if (Bounds.Contains(target) ||
+                    !await MouseActions.TryExcelClickAsync(target, excelTiming.MoveToClickMs, token))
+                {
+                    ShowStatus($"Save & Close clicked. Excel stopped at {box.Text}.", Color.Firebrick);
+                    return;
+                }
+            }
+
+            ShowStatus("Finished through Down Arrow.", Color.FromArgb(21, 112, 67));
         }
 
         private static Point CenterOf(CaptureOutline outline)

@@ -66,6 +66,7 @@ namespace QuickBooksAutomation
             okToSaveDelay = new NumericUpDown();
             okToSaveUnit = new Label();
             separator = new Panel();
+            openSettingsButton = new Button();
             saveSettingsButton = new Button();
             loadSettingsButton = new Button();
             resetDefaultsButton = new Button();
@@ -467,6 +468,16 @@ namespace QuickBooksAutomation
             separator.Location = new Point(24, 380);
             separator.Size = new Size(542, 1);
             //
+            // openSettingsButton
+            //
+            openSettingsButton.Name = "openSettingsButton";
+            openSettingsButton.Location = new Point(447, 437);
+            openSettingsButton.Size = new Size(119, 29);
+            openSettingsButton.TabIndex = 15;
+            openSettingsButton.Text = "Open Settings";
+            openSettingsButton.UseVisualStyleBackColor = true;
+            openSettingsButton.Click += OpenSettings_Click;
+            //
             // saveSettingsButton
             //
             saveSettingsButton.Name = "saveSettingsButton";
@@ -524,7 +535,7 @@ namespace QuickBooksAutomation
             //
             scanStatus.Name = "scanStatus";
             scanStatus.Location = new Point(23, 442);
-            scanStatus.Size = new Size(543, 24);
+            scanStatus.Size = new Size(416, 27);
             scanStatus.UseMnemonic = false;
             scanStatus.ForeColor = SystemColors.ControlDarkDark;
             scanStatus.Text = "Ready";
@@ -572,7 +583,7 @@ namespace QuickBooksAutomation
             nameResult.ReadOnly = true;
             nameResult.BackColor = SystemColors.Window;
             nameResult.BorderStyle = BorderStyle.FixedSingle;
-            nameResult.TabIndex = 15;
+            nameResult.TabIndex = 16;
             nameResult.PlaceholderText = "—";
             //
             // amountCaption
@@ -592,7 +603,7 @@ namespace QuickBooksAutomation
             amountResult.ReadOnly = true;
             amountResult.BackColor = SystemColors.Window;
             amountResult.BorderStyle = BorderStyle.FixedSingle;
-            amountResult.TabIndex = 16;
+            amountResult.TabIndex = 17;
             amountResult.PlaceholderText = "—";
             //
             // ocrCaption
@@ -612,7 +623,7 @@ namespace QuickBooksAutomation
             ocrResult.ReadOnly = true;
             ocrResult.BackColor = SystemColors.Window;
             ocrResult.BorderStyle = BorderStyle.FixedSingle;
-            ocrResult.TabIndex = 17;
+            ocrResult.TabIndex = 18;
             ocrResult.Multiline = true;
             ocrResult.ScrollBars = ScrollBars.Vertical;
             //
@@ -633,7 +644,7 @@ namespace QuickBooksAutomation
             coordinatesResult.ReadOnly = true;
             coordinatesResult.BackColor = SystemColors.Window;
             coordinatesResult.BorderStyle = BorderStyle.FixedSingle;
-            coordinatesResult.TabIndex = 18;
+            coordinatesResult.TabIndex = 19;
             coordinatesResult.Multiline = true;
             coordinatesResult.ScrollBars = ScrollBars.Vertical;
             //
@@ -683,6 +694,7 @@ namespace QuickBooksAutomation
             Controls.Add(okToSaveDelay);
             Controls.Add(okToSaveUnit);
             Controls.Add(separator);
+            Controls.Add(openSettingsButton);
             Controls.Add(saveSettingsButton);
             Controls.Add(loadSettingsButton);
             Controls.Add(resetDefaultsButton);
@@ -754,6 +766,7 @@ namespace QuickBooksAutomation
         private NumericUpDown okToSaveDelay;
         private Label okToSaveUnit;
         private Panel separator;
+        private Button openSettingsButton;
         private Button saveSettingsButton;
         private Button loadSettingsButton;
         private Button resetDefaultsButton;

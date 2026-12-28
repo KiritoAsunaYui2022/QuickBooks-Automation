@@ -6,7 +6,7 @@ namespace QuickBooksAutomation
 {
     internal static class PaycheckInput
     {
-        // Bind the run to the process at the name match. QuickBooks can open new dialogs.
+        // Remember the process under the name for the optional same-process check.
         public static uint ProcessAt(Point point) => ProcessOf(WindowFromPoint(point));
 
         private static uint ProcessOf(nint window)
@@ -18,10 +18,21 @@ namespace QuickBooksAutomation
             return id;
         }
 
-        private static bool HasFocus(Point point, uint process)
+        private static string? TargetProblem(Point point, uint process, Rectangle form, PaycheckChecks checks)
         {
-            nint window = GetAncestor(WindowFromPoint(point), 2); // GA_ROOT
-            return process != 0 && ProcessOf(window) == process && window == GetForegroundWindow();
+            if (checks.CheckFormOverlap && form.Contains(point))
+                return "Form1 covers the target.";
+
+            if (checks.RequireSameProcess || checks.RequireActiveWindow)
+            {
+                nint window = GetAncestor(WindowFromPoint(point), 2); // GA_ROOT
+                if (checks.RequireSameProcess && (process == 0 || ProcessOf(window) != process))
+                    return "Different process from Find Name.";
+                if (checks.RequireActiveWindow && (window == 0 || window != GetForegroundWindow()))
+                    return "Target window is inactive.";
+            }
+
+            return null;
         }
 
         public static bool TryAmount(string text, out decimal value)
@@ -31,19 +42,31 @@ namespace QuickBooksAutomation
                 && decimal.TryParse(text, NumberStyles.Currency, CultureInfo.GetCultureInfo("en-US"), out value);
         }
 
-        public static bool Click(Point point, uint process, bool doubleClick = false) =>
-            HasFocus(point, process) &&
-            (doubleClick ? MouseActions.TryDoubleClick(point) : MouseActions.TryClick(point));
+        // Return the specific reason for stopping, or null after the requested input.
+        public static string? Click(Point point, uint process, Rectangle form, PaycheckChecks checks,
+            bool doubleClick = false)
+        {
+            string? problem = TargetProblem(point, process, form, checks);
+            if (problem != null)
+                return problem;
+            if (!MouseActions.TryMoveTo(point))
+                return "Could not position the pointer.";
 
-        public static bool TryPasteAmount(Point point, uint process, string amount, CancellationToken token)
+            bool accepted = MouseActions.SendClicks(doubleClick);
+            return checks.CheckClickAccepted && !accepted ? "Windows did not accept the click." : null;
+        }
+
+        public static string? PasteAmount(Point point, uint process, Rectangle form, PaycheckChecks checks,
+            string amount, CancellationToken token)
         {
             Clipboard.SetText(amount);
             token.ThrowIfCancellationRequested();
-            if (!HasFocus(point, process))
-                return false;
+            string? problem = TargetProblem(point, process, form, checks);
+            if (problem != null)
+                return problem;
 
             SendKeys.SendWait("^v");
-            return true;
+            return null;
         }
 
         [DllImport("user32.dll")]
