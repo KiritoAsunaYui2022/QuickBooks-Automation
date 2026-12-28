@@ -1,0 +1,28 @@
+# Visual Studio and local preferences
+.vs/
+*.user
+*.suo
+*.pubxml.user
+desktop.ini
+Thumbs.db
+
+# Machine-specific layouts and temporary saves
+settings.json
+settings.json.*.tmp
+
+# Build and publish output
+bin/
+obj/
+TestResults/
+QuickBooksAutomation-win-x64/
+*.zip
+*.pdb
+*.exe
+
+# Local configuration and signing keys
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+*.pem
