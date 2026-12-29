@@ -31,6 +31,14 @@ Copy the entire `QuickBooksAutomation-win-x64` output folder to a writable locat
 4. Position Fill Color over the part of the Excel paint bucket that applies the chosen color. Position Down Arrow over the control you want clicked last. After Yes, the app clicks Get Name → Fill Color → Get Amount → Fill Color → Down Arrow. These five clicks do not use the clipboard.
 5. Scroll through Step Delays to adjust each wait in milliseconds and choose Save Settings. Recheck placement after moving windows or changing display scaling.
 
+## Stop and repeat
+
+**Esc** and **Stop** cancel the current run and pending repeats, including during the delay after Down Arrow. Esc is reserved only during automation, even when another window has focus. If Windows cannot register Esc, the title bar says so and the Stop button remains available. A click or paste already sent cannot be undone. Review any partial changes before starting again. F8 and Run Paycheck always start at Get Name.
+
+- **Repeat** in Step Delays is off by default. When enabled, a successful Down Arrow click starts the **Down Arrow → Repeat Get Name** wait (1,000 ms by default). The next run copies both cells again. Errors end the loop. If the same name and numeric amount occur on two consecutive rows, automation stops before the second QuickBooks search. Verify the row before manually restarting. The comparison covers only the current run and its repeats.
+- **Get Name after Yes** is off by default. Turn it on to send a single click, wait 100 ms, then double-click the same cell before Fill Color. Change the wait in **Get Name click → Double-click Get Name**. The initial cell copies are unchanged.
+- Choose **Save Settings** to keep these options in `settings.json`. Repeat uses Enabled and DelayMs. ReturnToGetName uses DoubleClickAfterSingle and ClickToDoubleClickMs. When upgrading from v3, copy the previous settings file beside the new executable before launch. Check the targets and try a sample company before enabling Repeat.
+
 ## Upgrading from v2
 
 Copy your previous `settings.json` beside the new executable before launch. Position OK (Unlock), Save Anyways and Yes and choose Save Settings. Review the last five Excel delays, which initially inherit the old AfterSaveAndCloseMs and BetweenClicksMs values. Once saved, ExcelStepDelaysMs stores the five waits in sequence, starting with Yes → Get Name. The old values are only used to import older settings.

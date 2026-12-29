@@ -32,6 +32,8 @@ namespace QuickBooksAutomation
             nameClickMode = new Label();
             paycheckClickMode = new ComboBox();
             clickFirst = new CheckBox();
+            focusGetName = new CheckBox();
+            repeatRun = new CheckBox();
             delayHeading = new Label();
             delayHint = new Label();
             delayPanel = new Panel();
@@ -87,11 +89,32 @@ namespace QuickBooksAutomation
             paycheckClickMode.Items.AddRange(new object[] { "Paycheck  ·  Single click", "Paycheck  ·  Double-click" });
             paycheckClickMode.TabIndex = 2;
             //
+            // focusGetName
+            //
+            focusGetName.Name = "focusGetName";
+            focusGetName.AutoSize = true;
+            focusGetName.Location = new Point(25, 78);
+            focusGetName.Text = "Get Name after Yes  ·  Single-click first, then double-click";
+            focusGetName.TabIndex = 4;
+            focusGetName.UseVisualStyleBackColor = true;
+            //
+            // repeatRun
+            //
+            repeatRun.Name = "repeatRun";
+            repeatRun.Appearance = Appearance.Button;
+            repeatRun.Location = new Point(151, 102);
+            repeatRun.Size = new Size(121, 29);
+            repeatRun.Text = "Repeat  ·  Off";
+            repeatRun.TextAlign = ContentAlignment.MiddleCenter;
+            repeatRun.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            repeatRun.TabIndex = 5;
+            repeatRun.UseVisualStyleBackColor = true;
+            //
             // delayHeading
             //
             delayHeading.Name = "delayHeading";
             delayHeading.AutoSize = true;
-            delayHeading.Location = new Point(21, 79);
+            delayHeading.Location = new Point(21, 104);
             delayHeading.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
             delayHeading.UseMnemonic = false;
             delayHeading.Text = "Step Delays";
@@ -100,7 +123,7 @@ namespace QuickBooksAutomation
             //
             delayHint.Name = "delayHint";
             delayHint.AutoSize = true;
-            delayHint.Location = new Point(304, 86);
+            delayHint.Location = new Point(304, 111);
             delayHint.ForeColor = SystemColors.GrayText;
             delayHint.UseMnemonic = false;
             delayHint.Text = "Set a delay to 0 ms to continue immediately.";
@@ -117,11 +140,11 @@ namespace QuickBooksAutomation
             // delayPanel
             //
             delayPanel.Name = "delayPanel";
-            delayPanel.Location = new Point(22, 117);
-            delayPanel.Size = new Size(551, 540);
+            delayPanel.Location = new Point(22, 142);
+            delayPanel.Size = new Size(551, 515);
             delayPanel.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             delayPanel.AutoScroll = true;
-            delayPanel.TabIndex = 4;
+            delayPanel.TabIndex = 6;
             //
             // separator
             //
@@ -182,7 +205,8 @@ namespace QuickBooksAutomation
             stopButton.Location = new Point(372, 684);
             stopButton.Size = new Size(68, 35);
             stopButton.TabIndex = 14;
-            stopButton.Text = "Stop";
+            stopButton.Text = "Stop (Esc)";
+            stopButton.Padding = Padding.Empty;
             stopButton.UseVisualStyleBackColor = true;
             stopButton.Enabled = false;
             stopButton.ForeColor = Color.Firebrick;
@@ -343,6 +367,8 @@ namespace QuickBooksAutomation
             Controls.Add(delayHeading);
             Controls.Add(delayHint);
             Controls.Add(clickFirst);
+            Controls.Add(focusGetName);
+            Controls.Add(repeatRun);
             Controls.Add(delayPanel);
             Controls.Add(separator);
             Controls.Add(openSettingsButton);
@@ -375,6 +401,8 @@ namespace QuickBooksAutomation
         private Label nameClickMode;
         private ComboBox paycheckClickMode;
         private CheckBox clickFirst;
+        private CheckBox focusGetName;
+        private CheckBox repeatRun;
         private Label delayHeading;
         private Label delayHint;
         private Panel delayPanel;

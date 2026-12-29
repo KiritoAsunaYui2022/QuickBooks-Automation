@@ -14,7 +14,8 @@ namespace QuickBooksAutomation
             return Cursor.Position == target;
         }
 
-        public static async Task<bool> TryExcelClickAsync(Point target, int moveToClickMs, CancellationToken token)
+        public static async Task<bool> TryExcelClickAsync(Point target, int moveToClickMs,
+            CancellationToken token, int? doubleClickAfterMs = null)
         {
             token.ThrowIfCancellationRequested();
             if (!TryMoveTo(target))
@@ -23,7 +24,14 @@ namespace QuickBooksAutomation
             await Task.Delay(moveToClickMs, token);
             token.ThrowIfCancellationRequested();
             // A hand movement during the delay must not redirect the click.
-            return Cursor.Position == target && SendClicks(doubleClick: false);
+            if (Cursor.Position != target || !SendClicks(doubleClick: false))
+                return false;
+            if (doubleClickAfterMs is not int wait)
+                return true;
+
+            await Task.Delay(wait, token);
+            token.ThrowIfCancellationRequested();
+            return Cursor.Position == target && SendClicks(doubleClick: true);
         }
 
         public static bool SendClicks(bool doubleClick)

@@ -17,6 +17,9 @@ namespace QuickBooksAutomation
     internal sealed record FindNameSettings(bool ClickFirst = false,
         int MoveToClickMs = 100, int ClickToDoubleClickMs = 650);
 
+    internal sealed record RepeatSettings(bool Enabled = false, int DelayMs = 1000);
+    internal sealed record ReturnToNameSettings(bool DoubleClickAfterSingle = false, int ClickToDoubleClickMs = 100);
+
     internal sealed record PaycheckChecks(
         bool RequireSameProcess = false,
         bool RequireActiveWindow = false,
@@ -30,7 +33,8 @@ namespace QuickBooksAutomation
         PaycheckSettings? Paycheck = null, PaycheckOption? OpenPaycheck = null,
         SavedBounds? FillColor = null, SavedBounds? DownArrow = null,
         ExcelTiming? ExcelTiming = null, PaycheckChecks? PaycheckChecks = null,
-        FindNameSettings? FindName = null, int[]? ExcelStepDelaysMs = null)
+        FindNameSettings? FindName = null, int[]? ExcelStepDelaysMs = null,
+        RepeatSettings? Repeat = null, ReturnToNameSettings? ReturnToGetName = null)
     {
         public static readonly string SettingsPath = GetSettingsPath();
 
@@ -95,6 +99,7 @@ namespace QuickBooksAutomation
                 || settings.FillColor is { } fill && !fill.IsValid()
                 || settings.DownArrow is { } down && !down.IsValid()
                 || settings.ExcelTiming is { } timing && !timing.IsValid()
+                || settings.Repeat is { DelayMs: < 0 } || settings.ReturnToGetName is { ClickToDoubleClickMs: < 0 }
                 || settings.FindName is { MoveToClickMs: < 0 } or { ClickToDoubleClickMs: < 0 }
                 || settings.ExcelStepDelaysMs is { } gaps && (gaps.Length != 5 || gaps.Any(ms => ms < 0))
                 || (settings.Paycheck != null && !settings.Paycheck.IsValid())

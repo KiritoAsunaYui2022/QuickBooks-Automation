@@ -21,7 +21,9 @@ namespace QuickBooksAutomation
             SavedBounds.From(fillColorOutline.Bounds), SavedBounds.From(downArrowOutline.Bounds),
             excelTiming, paycheckChecks,
             new FindNameSettings(clickFirst.Checked, moveToNameDelay.Value, firstClickDelay.Value),
-            excelSteps.Select(step => step.Delay.Value).ToArray());
+            excelSteps.Select(step => step.Delay.Value).ToArray(),
+            new RepeatSettings(repeatRun.Checked, repeatDelay.Value),
+            new ReturnToNameSettings(focusGetName.Checked, returnClickDelay.Value));
 
         private void InitializeSettings()
         {
@@ -56,6 +58,12 @@ namespace QuickBooksAutomation
             moveToNameDelay.Value = find.MoveToClickMs;
             firstClickDelay.Value = find.ClickToDoubleClickMs;
             clickFirst.Checked = find.ClickFirst;
+            var repeat = settings.Repeat ?? new RepeatSettings();
+            repeatRun.Checked = repeat.Enabled;
+            repeatDelay.Value = repeat.DelayMs;
+            var focus = settings.ReturnToGetName ?? new ReturnToNameSettings();
+            focusGetName.Checked = focus.DoubleClickAfterSingle;
+            returnClickDelay.Value = focus.ClickToDoubleClickMs;
             var gaps = settings.GetExcelStepDelays();
             for (int i = 0; i < excelSteps.Length; i++)
                 excelSteps[i].Delay.Value = gaps[i];
@@ -110,7 +118,8 @@ namespace QuickBooksAutomation
                     CurrentSettings().Save();
                 else if (saved.ExcelTiming == null || saved.PaycheckChecks == null ||
                     saved.FillColor == null || saved.DownArrow == null || saved.FindName == null ||
-                    saved.ExcelStepDelaysMs == null || saved.Paycheck?.HasConfirmations != true)
+                    saved.ExcelStepDelaysMs == null || saved.Paycheck?.HasConfirmations != true ||
+                    saved.Repeat == null || saved.ReturnToGetName == null)
                 {
                     var current = paycheck.Snapshot();
                     var steps = saved.Paycheck ?? current;
@@ -123,6 +132,8 @@ namespace QuickBooksAutomation
                             Yes = steps.Yes ?? current.Yes
                         },
                         FindName = saved.FindName ?? new(),
+                        Repeat = saved.Repeat ?? new(),
+                        ReturnToGetName = saved.ReturnToGetName ?? new(),
                         ExcelStepDelaysMs = saved.GetExcelStepDelays(),
                         ExcelTiming = saved.ExcelTiming ?? new(),
                         PaycheckChecks = saved.PaycheckChecks ?? new(),

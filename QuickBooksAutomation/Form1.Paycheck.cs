@@ -71,7 +71,7 @@ namespace QuickBooksAutomation
                 box.Visible = visible;
         }
 
-        private async Task RunStepsAsync(uint process, string amount, CancellationToken token)
+        private async Task<bool> RunStepsAsync(uint process, string amount, CancellationToken token)
         {
             if (usePaycheck.Checked)
             {
@@ -85,7 +85,7 @@ namespace QuickBooksAutomation
                 if (problem != null)
                 {
                     ShowStatus($"Stopped at Paycheck. {problem}", Color.Firebrick);
-                    return;
+                    return false;
                 }
             }
 
@@ -107,17 +107,17 @@ namespace QuickBooksAutomation
                 if (problem != null)
                 {
                     ShowStatus($"Stopped at {box.Text}. {problem}", Color.Firebrick);
-                    return;
+                    return false;
                 }
 
                 if (step == paycheck.SaveClose)
                     saveCloseClicked = true;
             }
 
-            await FinishExcelAsync(firstStep + paycheck.Steps.Length, token);
+            return await FinishExcelAsync(firstStep + paycheck.Steps.Length, token);
         }
 
-        private async Task FinishExcelAsync(int firstStep, CancellationToken token)
+        private async Task<bool> FinishExcelAsync(int firstStep, CancellationToken token)
         {
             // Reuse the two original cell targets. These steps only click, never copy or paste.
             for (int i = 0; i < excelSteps.Length; i++)
@@ -128,15 +128,18 @@ namespace QuickBooksAutomation
                 token.ThrowIfCancellationRequested();
 
                 Point target = CenterOf(box);
+                // Only the return to Excel needs a focus click. Keep the initial copies unchanged.
+                int? extraWait = i == 0 && focusGetName.Checked ? returnClickDelay.Value : null;
                 if (Bounds.Contains(target) ||
-                    !await MouseActions.TryExcelClickAsync(target, excelTiming.MoveToClickMs, token))
+                    !await MouseActions.TryExcelClickAsync(target, excelTiming.MoveToClickMs, token, extraWait))
                 {
                     ShowStatus($"Save & Close clicked. Excel stopped at {box.Text}.", Color.Firebrick);
-                    return;
+                    return false;
                 }
             }
 
             ShowStatus("Finished through Down Arrow.", Color.FromArgb(21, 112, 67));
+            return true;
         }
 
         private static Point CenterOf(CaptureOutline outline)
