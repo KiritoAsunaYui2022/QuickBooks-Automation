@@ -17,13 +17,28 @@ namespace QuickBooksAutomation
         public Form1()
         {
             InitializeComponent();
-            paycheck = new PaycheckSetup(findToDetailsDelay, detailsToUnlockDelay,
-                unlockToPerDiemDelay, perDiemToOkDelay, okToSaveDelay);
-
-            excelSteps = [nameOutline, fillColorOutline, numberOutline, fillColorOutline, downArrowOutline];
+            var delays = new StepDelays();
+            delays.SuspendLayout();
+            greenToBlueDelay = delays.Add(nameOutline, numberOutline, 0);
+            blueToRedDelay = delays.Add(numberOutline, searchOutline, 0);
+            moveToNameDelay = delays.Add(searchOutline, searchOutline, 100, "Move to match", "Double-click name");
+            firstClickDelay = delays.Add(searchOutline, searchOutline, 650, "First click", "Double-click name");
+            findToPaycheckDelay = delays.Add(searchOutline, paycheckOutline, 500);
+            paycheck = new PaycheckSetup(delays, searchOutline);
+            excelSteps =
+            [
+                new(nameOutline, delays.Add(paycheck.Yes.Box, nameOutline, 1000)),
+                new(fillColorOutline, delays.Add(nameOutline, fillColorOutline, 250)),
+                new(numberOutline, delays.Add(fillColorOutline, numberOutline, 250)),
+                new(fillColorOutline, delays.Add(numberOutline, fillColorOutline, 250)),
+                new(downArrowOutline, delays.Add(fillColorOutline, downArrowOutline, 250))
+            ];
+            delayPanel.Controls.Add(delays);
+            delays.ResumeLayout(true);
             AddOwnedForm(paycheckOutline);
             paycheckClickMode.SelectedIndex = 0;
             usePaycheck.CheckedChanged += (_, _) => UpdatePaycheckOption();
+            clickFirst.CheckedChanged += (_, _) => UpdatePaycheckOption();
             UpdatePaycheckOption();
 
             FormClosed += (_, _) => activeScan?.Cancel();
@@ -55,11 +70,10 @@ namespace QuickBooksAutomation
             openSettingsButton.Enabled = !scanning;
             loadSettingsButton.Enabled = !scanning;
             resetDefaultsButton.Enabled = !scanning;
-            foreach (var delay in Controls.OfType<NumericUpDown>())
-                delay.Enabled = !scanning;
-
+            delayPanel.Enabled = !scanning;
             usePaycheck.Enabled = !scanning;
-            paycheckClickMode.Enabled = findToPaycheckDelay.Enabled = !scanning && usePaycheck.Checked;
+            clickFirst.Enabled = !scanning && !usePaycheck.Checked;
+            paycheckClickMode.Enabled = !scanning && usePaycheck.Checked;
             stopButton.Enabled = scanning;
             scanStatus.Text = scanning ? $"Step 1 of {StepCount}   ·   Get Name" : "Ready";
             button1.Enabled = !scanning;
@@ -148,7 +162,7 @@ namespace QuickBooksAutomation
                 Point target = reader.MatchPositions[0];
                 uint process = PaycheckInput.ProcessAt(target);
                 if (process == 0 || Bounds.Contains(target) ||
-                    !(usePaycheck.Checked ? MouseActions.TryClick(target) : MouseActions.TryDoubleClick(target)))
+                    !await ClickMatchAsync(target, process, token))
                 {
                     ShowStatus("Could not click the matching name.", Color.Firebrick);
                     return;
@@ -160,14 +174,14 @@ namespace QuickBooksAutomation
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 if (!IsDisposed)
-                    ShowStatus(saveCloseClicked ? "Save & Close clicked. Excel steps interrupted."
+                    ShowStatus(saveCloseClicked ? "Save & Close clicked. Remaining steps interrupted."
                         : "Stopped. Review any changes already made.", Color.SaddleBrown);
             }
             catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException
                 or InvalidOperationException or Tesseract.TesseractException)
             {
                 if (!IsDisposed)
-                    ShowStatus(saveCloseClicked ? "Save & Close clicked. Check Excel before retrying."
+                    ShowStatus(saveCloseClicked ? "Save & Close clicked. Review before retrying."
                         : "Scan stopped. Check the active window, clipboard and OCR.", Color.Firebrick);
             }
             finally

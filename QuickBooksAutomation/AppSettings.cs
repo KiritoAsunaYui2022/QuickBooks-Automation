@@ -14,6 +14,9 @@ namespace QuickBooksAutomation
             AfterSaveAndCloseMs >= 0 && BetweenClicksMs >= 0;
     }
 
+    internal sealed record FindNameSettings(bool ClickFirst = false,
+        int MoveToClickMs = 100, int ClickToDoubleClickMs = 650);
+
     internal sealed record PaycheckChecks(
         bool RequireSameProcess = false,
         bool RequireActiveWindow = false,
@@ -26,9 +29,17 @@ namespace QuickBooksAutomation
         int GreenToBlueMs, int BlueToRedMs, bool Maximized,
         PaycheckSettings? Paycheck = null, PaycheckOption? OpenPaycheck = null,
         SavedBounds? FillColor = null, SavedBounds? DownArrow = null,
-        ExcelTiming? ExcelTiming = null, PaycheckChecks? PaycheckChecks = null)
+        ExcelTiming? ExcelTiming = null, PaycheckChecks? PaycheckChecks = null,
+        FindNameSettings? FindName = null, int[]? ExcelStepDelaysMs = null)
     {
         public static readonly string SettingsPath = GetSettingsPath();
+
+        public int[] GetExcelStepDelays()
+        {
+            // Import v2's shared delays the first time a layout is opened.
+            int gap = ExcelTiming?.BetweenClicksMs ?? 250;
+            return ExcelStepDelaysMs ?? [ExcelTiming?.AfterSaveAndCloseMs ?? 1000, gap, gap, gap, gap];
+        }
 
         private static string GetSettingsPath()
         {
@@ -84,6 +95,8 @@ namespace QuickBooksAutomation
                 || settings.FillColor is { } fill && !fill.IsValid()
                 || settings.DownArrow is { } down && !down.IsValid()
                 || settings.ExcelTiming is { } timing && !timing.IsValid()
+                || settings.FindName is { MoveToClickMs: < 0 } or { ClickToDoubleClickMs: < 0 }
+                || settings.ExcelStepDelaysMs is { } gaps && (gaps.Length != 5 || gaps.Any(ms => ms < 0))
                 || (settings.Paycheck != null && !settings.Paycheck.IsValid())
                 || (settings.OpenPaycheck is { } option && (!option.Bounds.IsValid() || option.DelayMs < 0)))
                 throw new JsonException("Invalid window bounds or delays.");

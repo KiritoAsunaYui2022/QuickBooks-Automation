@@ -14,10 +14,6 @@ namespace QuickBooksAutomation
             return Cursor.Position == target;
         }
 
-        public static bool TryClick(Point target) => TryMoveTo(target) && SendClicks(doubleClick: false);
-
-        public static bool TryDoubleClick(Point target) => TryMoveTo(target) && SendClicks(doubleClick: true);
-
         public static async Task<bool> TryExcelClickAsync(Point target, int moveToClickMs, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();

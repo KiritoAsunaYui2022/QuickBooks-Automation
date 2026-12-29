@@ -19,12 +19,15 @@ namespace QuickBooksAutomation
             new PaycheckOption(SavedBounds.From(paycheckOutline.Bounds), (int)findToPaycheckDelay.Value,
                 usePaycheck.Checked, paycheckClickMode.SelectedIndex == 1),
             SavedBounds.From(fillColorOutline.Bounds), SavedBounds.From(downArrowOutline.Bounds),
-            excelTiming, paycheckChecks);
+            excelTiming, paycheckChecks,
+            new FindNameSettings(clickFirst.Checked, moveToNameDelay.Value, firstClickDelay.Value),
+            excelSteps.Select(step => step.Delay.Value).ToArray());
 
         private void InitializeSettings()
         {
             // Capture the designer defaults after Windows applies display scaling.
             Rectangle area = Screen.FromControl(this).WorkingArea;
+            Height = Math.Min(Height, Math.Max(MinimumSize.Height, area.Height - 48));
             Location = new Point(Math.Max(area.Left, area.Right - Width - 24), area.Top + 24);
             defaultSettings = CurrentSettings();
             LoadSettings(startup: true);
@@ -37,7 +40,7 @@ namespace QuickBooksAutomation
             var window = settings.MainWindow with
             {
                 Width = Math.Max(settings.MainWindow.Width, defaultSettings.MainWindow.Width),
-                Height = Math.Max(settings.MainWindow.Height, defaultSettings.MainWindow.Height)
+                Height = Math.Max(settings.MainWindow.Height, MinimumSize.Height)
             };
             Bounds = window.OnScreen(defaultSettings.MainWindow);
             nameOutline.Bounds = settings.Green.OnScreen(defaultSettings.Green);
@@ -49,6 +52,13 @@ namespace QuickBooksAutomation
             downArrowOutline.Bounds = down.OnScreen(defaultSettings.DownArrow!.Value);
             greenToBlueDelay.Value = settings.GreenToBlueMs;
             blueToRedDelay.Value = settings.BlueToRedMs;
+            var find = settings.FindName ?? new FindNameSettings();
+            moveToNameDelay.Value = find.MoveToClickMs;
+            firstClickDelay.Value = find.ClickToDoubleClickMs;
+            clickFirst.Checked = find.ClickFirst;
+            var gaps = settings.GetExcelStepDelays();
+            for (int i = 0; i < excelSteps.Length; i++)
+                excelSteps[i].Delay.Value = gaps[i];
             if (settings.Maximized)
                 WindowState = FormWindowState.Maximized;
 
@@ -99,14 +109,27 @@ namespace QuickBooksAutomation
                 if (saved == null)
                     CurrentSettings().Save();
                 else if (saved.ExcelTiming == null || saved.PaycheckChecks == null ||
-                    saved.FillColor == null || saved.DownArrow == null)
+                    saved.FillColor == null || saved.DownArrow == null || saved.FindName == null ||
+                    saved.ExcelStepDelaysMs == null || saved.Paycheck?.HasConfirmations != true)
+                {
+                    var current = paycheck.Snapshot();
+                    var steps = saved.Paycheck ?? current;
                     (saved with
                     {
+                        Paycheck = steps with
+                        {
+                            UnlockOk = steps.UnlockOk ?? current.UnlockOk,
+                            SaveAnyways = steps.SaveAnyways ?? current.SaveAnyways,
+                            Yes = steps.Yes ?? current.Yes
+                        },
+                        FindName = saved.FindName ?? new(),
+                        ExcelStepDelaysMs = saved.GetExcelStepDelays(),
                         ExcelTiming = saved.ExcelTiming ?? new(),
                         PaycheckChecks = saved.PaycheckChecks ?? new(),
                         FillColor = saved.FillColor ?? SavedBounds.From(fillColorOutline.Bounds),
                         DownArrow = saved.DownArrow ?? SavedBounds.From(downArrowOutline.Bounds)
                     }).Save();
+                }
             }
             catch (JsonException)
             {
@@ -164,8 +187,8 @@ namespace QuickBooksAutomation
 
                 bool moved = ApplySettings(settings);
                 scanStatus.Text = moved || settings.Paycheck == null
-                    ? "Position all boxes before running. Save & Close is automatic."
-                    : "Settings loaded. Check Fill Color and Down Arrow before running.";
+                    ? "Position all boxes, including OK (Unlock), Save Anyways and Yes."
+                    : "Settings loaded. Check targets before running. Confirmations are automatic.";
             }
             catch (JsonException)
             {

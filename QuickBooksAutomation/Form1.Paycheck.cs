@@ -8,21 +8,56 @@ namespace QuickBooksAutomation
             Color.FromArgb(159, 103, 0), new Rectangle(480, 130, 148, 30));
 
         private bool saveCloseClicked;
-        private int StepCount => (usePaycheck.Checked ? 4 : 3) + paycheck.Boxes.Length + excelSteps.Length;
-        private readonly CaptureOutline[] excelSteps;
+        private int StepCount => (usePaycheck.Checked ? 4 : 3) + paycheck.Steps.Length + excelSteps.Length;
+        private readonly ClickStep[] excelSteps;
+        private readonly StepDelay greenToBlueDelay, blueToRedDelay, findToPaycheckDelay;
+        private readonly StepDelay moveToNameDelay, firstClickDelay;
 
         private void UpdatePaycheckOption()
         {
             bool enabled = usePaycheck.Checked;
             usePaycheck.Text = enabled ? "Paycheck step  ·  On" : "Paycheck step  ·  Off";
-            nameClickMode.Text = enabled ? "Find Name  ·  Single click" : "Find Name  ·  Double-click";
+            bool first = !enabled && clickFirst.Checked;
+            nameClickMode.Text = enabled ? "Find Name  ·  Single click"
+                : first ? "Find Name  ·  Click + double" : "Find Name  ·  Double-click";
+            clickFirst.Enabled = !enabled;
             paycheckClickMode.Enabled = enabled;
-            findToPaycheckLabel.Enabled = findToPaycheckDestinationLabel.Enabled =
-                findToPaycheckDelay.Enabled = findToPaycheckUnit.Enabled = enabled;
-            findToDetailsLabel.Text = enabled ? "Paycheck" : "Find Name";
-            findToDetailsLabel.ForeColor = enabled ? paycheckOutline.BackColor : findToPaycheckLabel.ForeColor;
-            findToDetailsDelay.AccessibleName = $"{findToDetailsLabel.Text} to Paycheck Details delay in milliseconds";
+            findToPaycheckDelay.Enabled = enabled;
+            moveToNameDelay.SetDestination(enabled ? "Single-click name" : first ? "First click" : "Double-click name");
+            firstClickDelay.Enabled = first;
+            var source = enabled ? paycheckOutline : searchOutline;
+            paycheck.Details.Delay.SetSource(source.Text, StepDelays.LabelColor(source));
             paycheckOutline.Visible = enabled && Visible && activeScan == null;
+        }
+
+        private async Task<bool> ClickMatchAsync(Point target, uint process, CancellationToken token)
+        {
+            bool StillOnMatch() => Cursor.Position == target && !Bounds.Contains(target)
+                && PaycheckInput.ProcessAt(target) == process;
+
+            token.ThrowIfCancellationRequested();
+            if (!MouseActions.TryMoveTo(target))
+                return false;
+
+            await Task.Delay(moveToNameDelay.Value, token);
+            token.ThrowIfCancellationRequested();
+            if (!StillOnMatch())
+                return false;
+
+            // The separate Paycheck route only selects the row.
+            if (usePaycheck.Checked)
+                return MouseActions.SendClicks(doubleClick: false);
+
+            if (clickFirst.Checked)
+            {
+                if (!MouseActions.SendClicks(doubleClick: false))
+                    return false;
+                await Task.Delay(firstClickDelay.Value, token);
+                token.ThrowIfCancellationRequested();
+                if (!StillOnMatch())
+                    return false;
+            }
+            return MouseActions.SendClicks(doubleClick: true);
         }
 
         private void StopButton_Click(object sender, EventArgs e) => activeScan?.Cancel();
@@ -55,17 +90,18 @@ namespace QuickBooksAutomation
             }
 
             int firstStep = usePaycheck.Checked ? 5 : 4;
-            for (int i = 0; i < paycheck.Boxes.Length; i++)
+            for (int i = 0; i < paycheck.Steps.Length; i++)
             {
-                var box = paycheck.Boxes[i];
+                var step = paycheck.Steps[i];
+                var box = step.Box;
                 scanStatus.Text = $"Step {i + firstStep} of {StepCount}   ·   {box.Text}";
-                await Task.Delay(paycheck.DelayBefore(i), token);
+                await Task.Delay(step.Delay.Value, token);
                 token.ThrowIfCancellationRequested();
 
                 Point point = CenterOf(box);
                 string? problem = PaycheckInput.Click(point, process, Bounds, paycheckChecks);
                 token.ThrowIfCancellationRequested();
-                if (problem == null && i == 2)
+                if (problem == null && step == paycheck.PerDiem)
                     problem = PaycheckInput.PasteAmount(point, process, Bounds, paycheckChecks, amount, token);
 
                 if (problem != null)
@@ -73,10 +109,12 @@ namespace QuickBooksAutomation
                     ShowStatus($"Stopped at {box.Text}. {problem}", Color.Firebrick);
                     return;
                 }
+
+                if (step == paycheck.SaveClose)
+                    saveCloseClicked = true;
             }
 
-            saveCloseClicked = true;
-            await FinishExcelAsync(firstStep + paycheck.Boxes.Length, token);
+            await FinishExcelAsync(firstStep + paycheck.Steps.Length, token);
         }
 
         private async Task FinishExcelAsync(int firstStep, CancellationToken token)
@@ -84,10 +122,9 @@ namespace QuickBooksAutomation
             // Reuse the two original cell targets. These steps only click, never copy or paste.
             for (int i = 0; i < excelSteps.Length; i++)
             {
-                var box = excelSteps[i];
+                var box = excelSteps[i].Box;
                 scanStatus.Text = $"Step {firstStep + i} of {StepCount}   ·   {box.Text}";
-                int delay = i == 0 ? excelTiming.AfterSaveAndCloseMs : excelTiming.BetweenClicksMs;
-                await Task.Delay(delay, token);
+                await Task.Delay(excelSteps[i].Delay.Value, token);
                 token.ThrowIfCancellationRequested();
 
                 Point target = CenterOf(box);
